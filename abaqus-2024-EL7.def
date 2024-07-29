@@ -1,0 +1,175 @@
+BootStrap: docker
+From: rockylinux:8
+
+%setup
+
+    mkdir -p ${SINGULARITY_ROOTFS}/2024/
+    cp -r ../2024.AM_SIM_Abaqus_Extend.AllOS.1-6.tar ${SINGULARITY_ROOTFS}/2024/
+    cp -r ../2024.AM_SIM_Abaqus_Extend.AllOS.2-6.tar ${SINGULARITY_ROOTFS}/2024/
+    cp -r ../2024.AM_SIM_Abaqus_Extend.AllOS.3-6.tar ${SINGULARITY_ROOTFS}/2024/
+    cp -r ../2024.AM_SIM_Abaqus_Extend.AllOS.4-6.tar ${SINGULARITY_ROOTFS}/2024/
+    cp -r ../2024.AM_SIM_Abaqus_Extend.AllOS.5-6.tar ${SINGULARITY_ROOTFS}/2024/
+    cp -r ../2024.AM_SIM_Abaqus_Extend.AllOS.6-6.tar ${SINGULARITY_ROOTFS}/2024/
+
+    tar xf ${SINGULARITY_ROOTFS}/2024/2024.AM_SIM_Abaqus_Extend.AllOS.1-6.tar -C ${SINGULARITY_ROOTFS}/2024/
+    tar xf ${SINGULARITY_ROOTFS}/2024/2024.AM_SIM_Abaqus_Extend.AllOS.2-6.tar -C ${SINGULARITY_ROOTFS}/2024/
+    tar xf ${SINGULARITY_ROOTFS}/2024/2024.AM_SIM_Abaqus_Extend.AllOS.3-6.tar -C ${SINGULARITY_ROOTFS}/2024/
+    tar xf ${SINGULARITY_ROOTFS}/2024/2024.AM_SIM_Abaqus_Extend.AllOS.4-6.tar -C ${SINGULARITY_ROOTFS}/2024/
+    tar xf ${SINGULARITY_ROOTFS}/2024/2024.AM_SIM_Abaqus_Extend.AllOS.5-6.tar -C ${SINGULARITY_ROOTFS}/2024/
+    tar xf ${SINGULARITY_ROOTFS}/2024/2024.AM_SIM_Abaqus_Extend.AllOS.6-6.tar -C ${SINGULARITY_ROOTFS}/2024/
+    cp assets/UserIntentions_CODE.xml ${SINGULARITY_ROOTFS}/2024/
+    cp assets/UserIntentions_CAA_Additional_426.xml ${SINGULARITY_ROOTFS}/2024/
+
+    mkdir -p ${SINGULARITY_ROOTFS}/projects/
+    # COPY MARMOT FOR CONSTITUTIVE MODELS
+    # COPY MARMOT INTERFACE FOR CONSTITUTIVE MODELS
+    if  [[ -v MARMOT_DIR ]] && [[ -v MARMOT_INTERFACE_DIR ]];
+    then
+        cp -r ${MARMOT_DIR} ${SINGULARITY_ROOTFS}/projects/Marmot
+        cp -r ${MARMOT_INTERFACE_DIR} ${SINGULARITY_ROOTFS}/projects/Abaqus-MarmotInterface
+    fi
+%post
+
+
+    #################################################################################
+    #                                                                               #
+    #                               MAKE PARALLEL JOBS                              #
+    #                                                                               #
+    #################################################################################
+    if  [[ -v MAKE_JOBS ]];
+    then
+        echo "Using ${MAKE_JOBS} make jobs"
+    else
+        MAKE_JOBS=1
+        echo "Using ${MAKE_JOBS} make jobs"
+        echo "Set \$SINGULARITYENV_MAKE_JOBS to determine the number of make jobs"
+    fi
+
+    dnf -y install zlib-devel ksh perl libX11 mesa-libGLU libjpeg libXext git wget
+    # dnf -y install zlib-devel ksh redhat-lsb-core perl libX11 mesa-libGLU libjpeg libXext git wget
+
+    #################################################################################
+    #                                                                               #
+    #                               GCC 13                                          #
+    #                                                                               #
+    #################################################################################
+    dnf -y install gcc-toolset-13
+    dnf -y install cmake 
+    dnf clean all
+
+    source scl_source enable gcc-toolset-13
+    
+    #################################################################################
+    #                                                                               #
+    #                               EIGEN LATEST                                    #
+    #                                                                               #
+    #################################################################################
+    cd $SINGULARITY_TMPDIR
+    git clone -b 3.4.0 https://gitlab.com/libeigen/eigen.git
+    cd eigen
+    mkdir build
+    cd build
+    cmake3 -DBUILD_TESTING=OFF ../
+    make install
+
+    #################################################################################
+    #                                                                               #
+    #                               FASTOR LATEST                                   #
+    #                                                                               #
+    #################################################################################
+    cd $SINGULARITY_TMPDIR
+    git clone https://github.com/romeric/Fastor.git
+    cd Fastor
+    cmake3 -DBUILD_TESTING=OFF .
+    make install
+
+    #################################################################################
+    #                                                                               #
+    #                               AUTODIFF LATEST                                 #
+    #                                                                               #
+    #################################################################################
+    cd $SINGULARITY_TMPDIR
+    git clone https://github.com/autodiff/autodiff.git
+    cd autodiff
+    mkdir build
+    cd build
+    cmake3 -DAUTODIFF_BUILD_TESTS=OFF -DAUTODIFF_BUILD_PYTHON=OFF -DAUTODIFF_BUILD_EXAMPLES=OFF -DAUTODIFF_BUILD_DOCS=OFF ..
+    make install
+
+    #################################################################################
+    #                                                                               #
+    #                               ABAQUS 2024                                     #
+    #                                                                               #
+    #################################################################################
+
+    /2024/AM_SIM_Abaqus_Extend.AllOS/5/SIMULIA_EstablishedProducts/Linux64/1/StartTUI.sh --silent /2024/UserIntentions_CODE.xml
+    /2024/AM_SIM_Abaqus_Extend.AllOS/6/SIMULIA_EstablishedProducts_CAA_API/Linux64/1/StartTUI.sh --silent /2024/UserIntentions_CAA_Additional_426.xml
+
+    rm -rf /2024/
+
+    export PATH=$PATH:/opt/DassaultSystemes/SIMULIA/Commands/
+
+    #################################################################################
+    #                                                                               #
+    #                               OPTIONAL: WITH OPENMPI                          #
+    #                                                                               #
+    #################################################################################
+
+    if  [[ -v WITH_OPENMPI ]];
+    then
+        cd $SINGULARITY_TMPDIR
+        wget https://download.open-mpi.org/release/open-mpi/v4.0/openmpi-4.0.7.tar.gz
+        tar xzf openmpi-4.0.7.tar.gz
+        cd openmpi-4.0.7
+        ./configure --prefix=/usr/local
+        # ./configure --prefix=/usr/local --with-pmi --with-libfabric --with-ucx --without-verbs
+        make -j $MAKE_JOBS install
+        ldconfig
+        echo "####################################################" >>/opt/SIMULIA/EstProducts/2024/linux_a64/SMA/site/custom_v6.env 
+        echo "# OpenMPI (4.0.7)" >>/opt/SIMULIA/EstProducts/2024/linux_a64/SMA/site/custom_v6.env 
+        echo "mp_mpi_implementation=OMPI" >>/opt/SIMULIA/EstProducts/2024/linux_a64/SMA/site/custom_v6.env 
+        echo "mp_mpirun_path={OMPI: '/usr/local/bin/mpirun'}" >>/opt/SIMULIA/EstProducts/2024/linux_a64/SMA/site/custom_v6.env 
+    fi
+
+    #################################################################################
+    #                                                                               #
+    #           (1)                 BUILD MARMOT                                    #
+    #                                                                               #
+    #           (2)                 BUILD ABAQUS USUB_LIB                           #
+    #                                                                               #
+    #################################################################################
+    if [ -d "/projects/Marmot/" ] && [ -d "/projects/Abaqus-MarmotInterface/" ];
+    then
+    cd /projects/Marmot
+        git clean -x -f
+        mkdir build_centos7_gcc9
+        cd build_centos7_gcc9
+        cmake3 \
+            -DCORE_MODULES='all' \
+            -DMATERIAL_MODULES='all' \
+            -DELEMENT_MODULES='all' \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            ../
+        make -j $MAKE_JOBS install
+
+        cd /projects/Abaqus-MarmotInterface
+        cp /projects/Abaqus-MarmotInterface/abaqus_v6.env_gcc_compiler_linux_2024 abaqus_v6.env
+       
+        
+        dnf -y remove perl 
+        unset MAKE_JOBS
+        
+        export MARMOT_INSTALL_DIR=/usr/local 
+        export MARMOT_INSTALL_LIBDIR=lib64 
+        # For some reason, this compilation fails in the %post stage,
+        # but it works totally fine if we shell inside the container,
+        # so manually compiling is currently the only solution
+        abaqus make library=/projects/Abaqus-MarmotInterface/user.cpp verbose=2 || true
+        echo "usub_lib_dir='/projects/Abaqus-MarmotInterface'" >> /opt/SIMULIA/EstProducts/2024/linux_a64/SMA/site/custom_v6.env 
+    fi 
+
+%environment
+   export PATH=$PATH:/opt/DassaultSystemes/SIMULIA/Commands/
+   source scl_source enable gcc-toolset-13
+   export MARMOT_INSTALL_DIR=/usr/local 
+   export MARMOT_INSTALL_LIBDIR=lib64 
