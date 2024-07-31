@@ -45,8 +45,9 @@ From: rockylinux:8
         echo "Set \$SINGULARITYENV_MAKE_JOBS to determine the number of make jobs"
     fi
 
-    dnf -y install zlib-devel ksh perl libX11 mesa-libGLU libjpeg libXext git wget
-    # dnf -y install zlib-devel ksh redhat-lsb-core perl libX11 mesa-libGLU libjpeg libXext git wget
+    dnf -y install zlib-devel ksh perl libX11 mesa-libGLU libjpeg libXext git wget \
+                mesa-dri-drivers \
+                mesa-vulkan-drivers mesa-vdpau-drivers mesa-libOSMesa mesa-libGL
 
     #################################################################################
     #                                                                               #
