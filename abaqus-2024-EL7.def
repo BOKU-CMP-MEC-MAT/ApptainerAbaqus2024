@@ -47,7 +47,7 @@ From: rockylinux:8
 
     dnf -y install zlib-devel ksh perl libX11 mesa-libGLU libjpeg libXext git wget \
                 mesa-dri-drivers \
-                mesa-vulkan-drivers mesa-vdpau-drivers mesa-libOSMesa mesa-libGL
+                mesa-vulkan-drivers mesa-vdpau-drivers mesa-libOSMesa mesa-libGL redhat-lsb-core 
 
     #################################################################################
     #                                                                               #
