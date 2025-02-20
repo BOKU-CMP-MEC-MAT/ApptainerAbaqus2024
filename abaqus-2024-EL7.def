@@ -166,6 +166,7 @@ From: rockylinux:8
         # but it works totally fine if we shell inside the container,
         # so manually compiling is currently the only solution
         abaqus make library=/projects/Abaqus-MarmotInterface/user.cpp verbose=2 || true
+        # abaqus make library=/projects/Abaqus-MarmotInterface/user_explicit.cpp verbose=2 || true
         echo "usub_lib_dir='/projects/Abaqus-MarmotInterface'" >> /opt/SIMULIA/EstProducts/2024/linux_a64/SMA/site/custom_v6.env 
     fi 
 
